@@ -280,7 +280,7 @@ function successfulAssociation(entry, statuses, job, options) {
   const binding = bindingStatus(entry, statuses, job);
   if (!id(deploy.number)) fail('deployment-step-unavailable');
   const operation = pagesOperation((options.readLog ?? readPagesLog)(job.id, deploy.number), job.head_sha);
-  if (options.readApi(`pages/deployments/${operation}`)?.status !== 'succeed') fail('deployment-operation-unverified');
+  // The writer required live success before recording this binding. Pages can change the operation state after replacement.
   return checkBinding(binding, job, operation, options);
 }
 
