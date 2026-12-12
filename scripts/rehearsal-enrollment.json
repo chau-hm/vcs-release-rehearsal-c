@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "toolingCommit": "81a24c7fd5e60bb5c1a5fa9964106bb3c8914c1d",
+  "releaseB": {
+    "scripts/release-artifact-preflight.mjs": "933cb3488191089d36213de5a16d1c95b8bb8ee2",
+    "scripts/release-artifact-transport.mjs": "c3059897df7b9fe7f5f8031ac0cb2d3b46af9d88",
+    "scripts/release-candidate-eligibility.mjs": "d8ac4d917529d9a0d41aa4cf9bf0060b1ec5e5b0",
+    "scripts/rq1a-source-profile.mjs": "7ae0ab1a6d6ebf41ddacdba00df289c4a067d8ba",
+    "scripts/extract-pages-artifact.py": "716bdcc4e0f5ee7d74dbe68faf702672b9919914",
+    "scripts/pages-artifact.mjs": "f9eff168932d6bb7a304ed32e7e25ede15192bdb"
+  },
+  "profiles": [
+    {
+      "commit": "66e8c379701363e9f057d321d523a1bc85957596",
+      "blobs": {
+        ".github/workflows/pages.yml": "e13c4943c77aadf7875241d412ff1f0c249f5a8b",
+        "fixture/model.ts": "1a9dbdc388aec6f76655e5cda5577bf0afcbf7b9",
+        "scripts/fixture-content.mjs": "80262ad32bd5e65cfe19220bbd122168b1e6dfc7",
+        "scripts/build-fixture.mjs": "4907e7ff52a6b8fc57ac876be21cdec006917973",
+        "scripts/fixture-browser.mjs": "e650fc52b90b215be07531a72099fed12526c0d6",
+        "scripts/fixture-history.mjs": "1b5844ac94d61387e2ff969fd26345d080f64b54",
+        "scripts/pages-artifact.mjs": "f9eff168932d6bb7a304ed32e7e25ede15192bdb",
+        "scripts/retrieve-ci-artifact.mjs": "ec00ba5aa01eb4289fb3e8d29171be68acfa864e",
+        "scripts/extract-pages-artifact.py": "716bdcc4e0f5ee7d74dbe68faf702672b9919914",
+        "package.json": "86c25287cb36c558f7a7959c4e5d15a2bc6ad64c",
+        "package-lock.json": "996e56a80fb123c9e8253bfc3978a02a5f9ba564",
+        "tsconfig.json": "e4b81b68d4e367f337f03f851308ed4b030591f3",
+        "tests/fixture.test.mjs": "32f52e674dbae05dd46d8a7724ea7ebaa33dbc6e"
+      }
+    },
+    {
+      "commit": "2d68e6d4b1174c7455c84af26553891db63aa77b",
+      "blobs": {
+        ".github/workflows/pages.yml": "e13c4943c77aadf7875241d412ff1f0c249f5a8b",
+        "fixture/model.ts": "49b82388f44a21f4887995c887b3039eec6ebf7f",
+        "scripts/fixture-content.mjs": "80262ad32bd5e65cfe19220bbd122168b1e6dfc7",
+        "scripts/build-fixture.mjs": "4907e7ff52a6b8fc57ac876be21cdec006917973",
+        "scripts/fixture-browser.mjs": "e650fc52b90b215be07531a72099fed12526c0d6",
+        "scripts/fixture-history.mjs": "1b5844ac94d61387e2ff969fd26345d080f64b54",
+        "scripts/pages-artifact.mjs": "f9eff168932d6bb7a304ed32e7e25ede15192bdb",
+        "scripts/retrieve-ci-artifact.mjs": "ec00ba5aa01eb4289fb3e8d29171be68acfa864e",
+        "scripts/extract-pages-artifact.py": "716bdcc4e0f5ee7d74dbe68faf702672b9919914",
+        "package.json": "86c25287cb36c558f7a7959c4e5d15a2bc6ad64c",
+        "package-lock.json": "996e56a80fb123c9e8253bfc3978a02a5f9ba564",
+        "tsconfig.json": "e4b81b68d4e367f337f03f851308ed4b030591f3",
+        "tests/fixture.test.mjs": "9784199eec4bae1fbdcfa2d11780950a1fc48eb4"
+      }
+    }
+  ]
+}
