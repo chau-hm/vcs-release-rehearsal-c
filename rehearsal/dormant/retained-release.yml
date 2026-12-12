@@ -1,0 +1,104 @@
+name: Retain enrolled SEED qualification
+on:
+  workflow_dispatch:
+    inputs:
+      operation: { description: Retain the enrolled SEED, type: choice, options: [retain], required: true }
+      source_sha: { description: Enrolled SEED commit, type: string, required: true }
+      qualification_pin: { description: Exact enrolled qualification JSON, type: string, required: true }
+permissions: { actions: read, contents: read }
+concurrency: { group: single-release, cancel-in-progress: false }
+env:
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  QUALIFICATION_PIN: ${{ inputs.qualification_pin }}
+jobs:
+  prepare:
+    if: vars.R2_SEED_BOOTSTRAP_ENABLED == 'true' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'false' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.operation == 'retain'
+    runs-on: ubuntu-latest
+    outputs:
+      descriptor_hash: ${{ steps.prepared.outputs.descriptor_hash }}
+      archive_hash: ${{ steps.prepared.outputs.archive_hash }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate canonical checkout origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="$(git remote get-url origin)"
+          case "$origin" in
+            https://github.com/chau-hm/vcs-release-rehearsal-c|https://github.com/chau-hm/vcs-release-rehearsal-c.git)
+              git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git ;;
+            *) echo 'Unexpected checkout origin' >&2; exit 1 ;;
+          esac
+          test "$(git remote get-url origin)" = 'https://github.com/chau-hm/vcs-release-rehearsal-c.git'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify exact qualified candidate
+        id: prepared
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          node scripts/rehearsal-seed.mjs retain
+          node scripts/retained-release-workflow.mjs prepare
+      - name: Retain bounded staging for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: retained-stage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.prepared.outputs.stage }}/release.json
+            ${{ steps.prepared.outputs.stage }}/qualified-pages.zip
+          if-no-files-found: error
+          retention-days: 1
+  retain:
+    if: vars.R2_SEED_BOOTSTRAP_ENABLED == 'true' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'false' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.operation == 'retain'
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate canonical checkout origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="$(git remote get-url origin)"
+          case "$origin" in
+            https://github.com/chau-hm/vcs-release-rehearsal-c|https://github.com/chau-hm/vcs-release-rehearsal-c.git)
+              git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git ;;
+            *) echo 'Unexpected checkout origin' >&2; exit 1 ;;
+          esac
+          test "$(git remote get-url origin)" = 'https://github.com/chau-hm/vcs-release-rehearsal-c.git'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: retained-stage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+      - name: Recheck verified archive
+        env:
+          RETENTION_STAGE: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+          DESCRIPTOR_HASH: ${{ needs.prepare.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ needs.prepare.outputs.archive_hash }}
+        run: node scripts/retained-release-workflow.mjs recheck
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETENTION_STAGE: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+          DESCRIPTOR_HASH: ${{ needs.prepare.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ needs.prepare.outputs.archive_hash }}
+        run: |
+          node scripts/rehearsal-seed.mjs publish-retained
+          node scripts/retained-release-workflow.mjs publish
+      - name: Clean retention staging
+        if: always()
+        run: >-
+          node -e 'const f=require("node:fs"),p=require("node:path");
+          const t=f.realpathSync(process.env.RUNNER_TEMP),s=p.join(t,"vcs-retained-release-"+process.env.GITHUB_RUN_ID);
+          if(f.existsSync(s)){if(p.dirname(f.realpathSync(s))!==t)throw Error("invalid stage");f.rmSync(s,{recursive:true,force:true});}'
