@@ -1,9 +1,77 @@
-name: R1 inert qualified-artifact
-on: workflow_dispatch
-permissions: {}
+name: Qualify Pages artifact (non-publishing)
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha: { description: Full source SHA, required: true, type: string }
+      ci_run: { description: CI run ID, required: true, type: string }
+      ci_attempt: { description: CI attempt, required: true, type: string }
+      producer_run: { description: Producer run ID, required: true, type: string }
+      producer_attempt: { description: Producer attempt, required: true, type: string }
+      artifact_id: { description: Candidate artifact ID, required: true, type: string }
+concurrency: { group: single-release, cancel-in-progress: false }
+permissions:
+  actions: read
+  contents: read
 jobs:
-  registered:
-    if: ${{ false }}
+  qualify:
+    if: vars.R2_SEED_BOOTSTRAP_ENABLED == 'true' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'false' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
     runs-on: ubuntu-latest
     steps:
-      - run: echo 'Inert workflow identity'
+      - name: Require canonical manual invocation
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: test "$REPOSITORY" = 'chau-hm/vcs-release-rehearsal-c' && test "$REF" = 'refs/heads/main'
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate and normalize origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="$(git remote get-url origin)"
+          case "$origin" in
+            https://github.com/chau-hm/vcs-release-rehearsal-c|https://github.com/chau-hm/vcs-release-rehearsal-c.git)
+              git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git ;;
+            *) echo 'Unexpected canonical checkout remote' >&2; exit 1 ;;
+          esac
+          test "$(git remote get-url origin)" = 'https://github.com/chau-hm/vcs-release-rehearsal-c.git'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install issuer dependencies and Chromium
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Qualify exact candidate
+        id: qualify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CI_RUN: ${{ inputs.ci_run }}
+          CI_ATTEMPT: ${{ inputs.ci_attempt }}
+          PRODUCER_RUN: ${{ inputs.producer_run }}
+          PRODUCER_ATTEMPT: ${{ inputs.producer_attempt }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+        run: |
+          node scripts/rehearsal-seed.mjs issue
+          node scripts/qualified-artifact-issuer.mjs
+      - name: Retain qualified candidate and evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualified-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.qualify.outputs.stage }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean qualification staging
+        if: always() && steps.qualify.outputs.stage != ''
+        env:
+          QUALIFIED_STAGE: ${{ steps.qualify.outputs.stage }}
+        run: >-
+          node -e 'const fs=require("node:fs"),p=require("node:path");
+          const t=fs.realpathSync(process.env.RUNNER_TEMP),s=fs.realpathSync(process.env.QUALIFIED_STAGE);
+          if(p.dirname(s)!==t || !p.basename(s).startsWith("vcs-qualified-")) throw Error("invalid stage");
+          fs.rmSync(s,{recursive:true,force:true});'

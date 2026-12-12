@@ -1,5 +1,12 @@
 {
-  "candidate": null,
+  "candidate": {
+    "source": "b7d917bed0c8b6d91f401fbb8b1e1ed73eb1dc93",
+    "tree": "71fcfb86fb1de707c6f037583df69540b6549965",
+    "run": "48929455576",
+    "attempt": "1",
+    "artifact": "16596584025",
+    "transportDigest": "sha256:40ac4394b95a59877973aec1c58efa780e29f373ccc6c13371b9fda342b74238"
+  },
   "qualification": null,
   "release": null
 }
