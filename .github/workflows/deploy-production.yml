@@ -1,0 +1,9 @@
+name: R1 inert deploy-production
+on: workflow_dispatch
+permissions: {}
+jobs:
+  registered:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Inert workflow identity'
