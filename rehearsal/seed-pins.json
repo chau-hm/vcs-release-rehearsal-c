@@ -1,21 +1,12 @@
 {
   "candidate": {
-    "source": "b7d917bed0c8b6d91f401fbb8b1e1ed73eb1dc93",
-    "tree": "71fcfb86fb1de707c6f037583df69540b6549965",
-    "run": "48929455576",
+    "source": "cdbd93166b14cb61de8dd7cc7e6e4d1b15a30cdf",
+    "tree": "9fae1737f10709c50443864e96ee9441e95e24b9",
+    "run": "48993196837",
     "attempt": "1",
-    "artifact": "16596584025",
-    "transportDigest": "sha256:40ac4394b95a59877973aec1c58efa780e29f373ccc6c13371b9fda342b74238"
+    "artifact": "16625305291",
+    "transportDigest": "sha256:c8b64c8fd5dedc604a64719ad545d34667464d1359f70104314054ed422cd112"
   },
-  "qualification": {
-    "issuerRun": "48993227108",
-    "issuerAttempt": "1",
-    "artifactId": "16625080385",
-    "source": "b7d917bed0c8b6d91f401fbb8b1e1ed73eb1dc93",
-    "tree": "71fcfb86fb1de707c6f037583df69540b6549965",
-    "recordSha256": "183b618e28d9bd66833e1df560bbdb015d8f4f462f44019845655b512b7de88e",
-    "contentDigest": "19fd3384a2d281df76525b9ace63be052374e886ced5ddc275a1a54fd475cc97",
-    "archiveSha256": "b93c4a298a39c10f47ce7dd504b5fff605d442ab8609673eaee986b9a8ed7e52"
-  },
+  "qualification": null,
   "release": null
 }
