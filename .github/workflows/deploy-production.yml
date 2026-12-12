@@ -1,9 +1,184 @@
-name: R1 inert deploy-production
+name: Publish enrolled protected SEED once
 on: workflow_dispatch
 permissions: {}
+concurrency: { group: single-release, cancel-in-progress: false }
 jobs:
-  registered:
-    if: ${{ false }}
+  prepare:
+    if: vars.R2_SEED_BOOTSTRAP_ENABLED == 'true' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'false' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions: { actions: read, contents: read, deployments: read, pages: read }
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.staged.outputs.tag }}
+      source: ${{ steps.staged.outputs.source }}
+      content_digest: ${{ steps.staged.outputs.content_digest }}
+      descriptor_hash: ${{ steps.staged.outputs.descriptor_hash }}
+      archive_hash: ${{ steps.staged.outputs.archive_hash }}
+      pages_id: ${{ steps.pages.outputs.artifact_id }}
+      pages_digest: ${{ steps.package.outputs.package_digest }}
+      release_id: ${{ steps.staged.outputs.release_id }}
+      asset_id: ${{ steps.staged.outputs.asset_id }}
+      tag_object_id: ${{ steps.staged.outputs.tag_object_id }}
+      release_pin: ${{ steps.seed.outputs.pin }}
     steps:
-      - run: echo 'Inert workflow identity'
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate canonical checkout origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="$(git remote get-url origin)"
+          case "$origin" in
+            https://github.com/chau-hm/vcs-release-rehearsal-c|https://github.com/chau-hm/vcs-release-rehearsal-c.git)
+              git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git ;;
+            *) echo 'Unexpected checkout origin' >&2; exit 1 ;;
+          esac
+          test "$(git remote get-url origin)" = 'https://github.com/chau-hm/vcs-release-rehearsal-c.git'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Require enrolled SEED and empty history
+        id: seed
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/rehearsal-seed.mjs empty
+      - name: Verify exact retained release
+        id: staged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.seed.outputs.tag }}
+          RELEASE_PIN: ${{ steps.seed.outputs.pin }}
+          RELEASE_INTENT: deploy
+        run: node scripts/retained-release-workflow.mjs stage
+      - name: Retain bounded staging for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: retained-stage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ steps.staged.outputs.stage }}/release.json
+            ${{ steps.staged.outputs.stage }}/qualified-pages.zip
+          if-no-files-found: error
+          retention-days: 1
+      - name: Recheck selected release before packaging
+        env:
+          RETENTION_STAGE: ${{ steps.staged.outputs.stage }}
+          DESCRIPTOR_HASH: ${{ steps.staged.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ steps.staged.outputs.archive_hash }}
+        run: node scripts/retained-release-workflow.mjs recheck
+      - name: Upload actual Pages package
+        id: pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-retained-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.staged.outputs.stage }}/contents/candidate/payload
+          retention-days: 1
+      - name: Retrieve and verify actual Pages package
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETENTION_STAGE: ${{ steps.staged.outputs.stage }}
+          DESCRIPTOR_HASH: ${{ steps.staged.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ steps.staged.outputs.archive_hash }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages.outputs.artifact_id }}
+        run: node scripts/retained-release-workflow.mjs verify-package
+      - name: Recheck history and summarize exact package for approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIN: ${{ steps.seed.outputs.pin }}
+          PAGES_ID: ${{ steps.pages.outputs.artifact_id }}
+          TRANSPORT: ${{ steps.package.outputs.package_digest }}
+        run: |
+          node scripts/rehearsal-seed.mjs empty
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const enrollment = JSON.parse(readFileSync('rehearsal/seed-pins.json'));
+          const pin = JSON.parse(process.env.PIN);
+          if (JSON.stringify(pin) !== JSON.stringify(enrollment.release) ||
+              !/^[1-9][0-9]*$/.test(process.env.PAGES_ID) ||
+              !/^sha256:[a-f0-9]{64}$/.test(process.env.TRANSPORT)) throw Error('seed-approval-summary-unresolved');
+          const review = { ...enrollment, workflowSource: process.env.GITHUB_SHA, workflowRun: process.env.GITHUB_RUN_ID,
+            attempt: process.env.GITHUB_RUN_ATTEMPT, environment: 'github-pages', deploymentHistory: 'empty',
+            site: 'https://chau-hm.github.io/vcs-release-rehearsal-c/', pagesArtifact: process.env.PAGES_ID,
+            pagesTransportDigest: process.env.TRANSPORT };
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## Protected SEED awaiting approval\n\n```json\n' +
+            JSON.stringify(review, null, 2) + '\n```\n');
+          NODE
+  deploy:
+    if: vars.R2_SEED_BOOTSTRAP_ENABLED == 'true' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'false' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
+    name: Publish ${{ needs.prepare.outputs.tag }} / ${{ needs.prepare.outputs.content_digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate canonical checkout origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin="$(git remote get-url origin)"
+          case "$origin" in
+            https://github.com/chau-hm/vcs-release-rehearsal-c|https://github.com/chau-hm/vcs-release-rehearsal-c.git)
+              git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git ;;
+            *) echo 'Unexpected checkout origin' >&2; exit 1 ;;
+          esac
+          test "$(git remote get-url origin)" = 'https://github.com/chau-hm/vcs-release-rehearsal-c.git'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: retained-stage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+      - name: Verify publication environment protections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/retained-release-workflow.mjs verify-environment
+      - name: Recheck approved release and current invalidation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          RELEASE_ASSET_ID: ${{ needs.prepare.outputs.asset_id }}
+          TAG_OBJECT_ID: ${{ needs.prepare.outputs.tag_object_id }}
+          RELEASE_PIN: ${{ needs.prepare.outputs.release_pin }}
+          RELEASE_INTENT: deploy
+          RETENTION_STAGE: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+          DESCRIPTOR_HASH: ${{ needs.prepare.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ needs.prepare.outputs.archive_hash }}
+        run: node scripts/retained-release-workflow.mjs restore
+      - name: Recheck exact approved Pages package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETENTION_STAGE: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+          DESCRIPTOR_HASH: ${{ needs.prepare.outputs.descriptor_hash }}
+          ARCHIVE_HASH: ${{ needs.prepare.outputs.archive_hash }}
+          PAGES_ARTIFACT_ID: ${{ needs.prepare.outputs.pages_id }}
+          EXPECTED_PACKAGE_DIGEST: ${{ needs.prepare.outputs.pages_digest }}
+        run: |
+          test -n "$EXPECTED_PACKAGE_DIGEST"
+          node scripts/retained-release-workflow.mjs verify-package
+      - name: Require exclusive current deployment and enrolled destination
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/rehearsal-seed.mjs protected
+      - name: Deploy approved Pages package
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-retained-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify public index bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          RETENTION_STAGE: ${{ runner.temp }}/vcs-retained-release-${{ github.run_id }}
+        run: node scripts/rehearsal-seed.mjs observe

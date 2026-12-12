@@ -17,5 +17,17 @@
     "contentDigest": "19fd3384a2d281df76525b9ace63be052374e886ced5ddc275a1a54fd475cc97",
     "archiveSha256": "3d5d36d310084f5b881b677904525da57beb7dca2722bf82a0d389062c6be80b"
   },
-  "release": null
+  "release": {
+    "tag": "vcs-cdbd93166b14cb61de8dd7cc7e6e4d1b15a30cdf",
+    "releaseId": "479605326",
+    "tagObjectId": "c3bb1a691a848fb158e7f20a8cf54104ed712a0d",
+    "descriptorAssetId": "870731769",
+    "archiveAssetId": "870731768",
+    "descriptorSha256": "2dd7bf14c2db8369a048cfaf44f9cacb6a74069cb6f6de6ed1e03ca361daf6dc",
+    "archiveSha256": "3d5d36d310084f5b881b677904525da57beb7dca2722bf82a0d389062c6be80b",
+    "source": "cdbd93166b14cb61de8dd7cc7e6e4d1b15a30cdf",
+    "tree": "9fae1737f10709c50443864e96ee9441e95e24b9",
+    "recordSha256": "59b70fe6f08ccb5ae5c65022351a69b6111e15204e5802e75fb830b0a608651d",
+    "contentDigest": "19fd3384a2d281df76525b9ace63be052374e886ced5ddc275a1a54fd475cc97"
+  }
 }
