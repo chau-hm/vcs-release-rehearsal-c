@@ -7,6 +7,15 @@
     "artifact": "16625305291",
     "transportDigest": "sha256:c8b64c8fd5dedc604a64719ad545d34667464d1359f70104314054ed422cd112"
   },
-  "qualification": null,
+  "qualification": {
+    "issuerRun": "48993890756",
+    "issuerAttempt": "1",
+    "artifactId": "16625425743",
+    "source": "cdbd93166b14cb61de8dd7cc7e6e4d1b15a30cdf",
+    "tree": "9fae1737f10709c50443864e96ee9441e95e24b9",
+    "recordSha256": "59b70fe6f08ccb5ae5c65022351a69b6111e15204e5802e75fb830b0a608651d",
+    "contentDigest": "19fd3384a2d281df76525b9ace63be052374e886ced5ddc275a1a54fd475cc97",
+    "archiveSha256": "3d5d36d310084f5b881b677904525da57beb7dca2722bf82a0d389062c6be80b"
+  },
   "release": null
 }
