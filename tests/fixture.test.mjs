@@ -27,6 +27,15 @@ test('each enrolled variant has repeatable bytes and two independently reference
   assert.throws(() => parseMarker('SEED\nB\n'));
 });
 
+test('canonical marker bytes distinguish malformed data from an unenrolled label', () => {
+  for (const text of ['SEED\r\n', 'A\n\n', 'A\nB\n', ' A\n', 'Ｂ\n']) {
+    assert.throws(() => parseMarker(text), /exactly one LF/);
+  }
+  for (const text of ['C\n', 'toString\n', 'constructor\n']) {
+    assert.throws(() => parseMarker(text), /Unenrolled fixture variant/);
+  }
+});
+
 test('source-bound inventory detects both byte corruption and whole-asset substitution', t => {
   const dir = mkdtempSync(join(tmpdir(), 'inert-fixture-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

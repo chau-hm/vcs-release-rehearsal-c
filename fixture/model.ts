@@ -7,8 +7,10 @@ export const variants = {
 export type Marker = keyof typeof variants
 
 export function parseMarker(text: string): Marker {
-  for (const marker of ['SEED', 'A', 'B'] as const) {
-    if (text === marker + '\n') return marker
+  const label = text.slice(0, -1)
+  if (!text.endsWith('\n') || !label || /[^A-Za-z]/.test(label)) {
+    throw new Error('Fixture marker must be one ASCII label with exactly one LF')
   }
-  throw new Error('Expected an enrolled fixture variant and one newline')
+  if (!Object.hasOwn(variants, label)) throw new Error('Unenrolled fixture variant')
+  return label as Marker
 }
