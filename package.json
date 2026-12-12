@@ -1,0 +1,18 @@
+{
+  "name": "vcs-release-rehearsal-c",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "node --check scripts/fixture-content.mjs && node --check scripts/build-fixture.mjs && node --check scripts/fixture-browser.mjs && node --check scripts/fixture-history.mjs && node --check scripts/pages-artifact.mjs && node --check scripts/retrieve-ci-artifact.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/fixture.test.mjs",
+    "build": "npm run typecheck && node scripts/build-fixture.mjs",
+    "build:production-preview:after-typecheck": "node scripts/build-fixture.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1",
+    "typescript": "6.0.2",
+    "vite": "8.1.4"
+  }
+}

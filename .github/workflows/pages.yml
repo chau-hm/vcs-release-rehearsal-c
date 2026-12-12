@@ -1,9 +1,112 @@
-name: R1 inert pages
-on: workflow_dispatch
-permissions: {}
+name: CI and Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
 jobs:
-  registered:
-    if: ${{ false }}
-    runs-on: ubuntu-latest
+  feature-push-routing:
+    if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+    runs-on: ubuntu-24.04
     steps:
-      - run: echo 'Inert workflow identity'
+      - name: Allow full CI for non-feature-push events
+        run: test "$GITHUB_EVENT_NAME" = push && test "$GITHUB_REF" = refs/heads/main
+
+  feature-push-validation-gate:
+    needs: feature-push-routing
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Allow full CI unless exact PR validation covers this push
+        run: test "$GITHUB_REF" = refs/heads/main
+
+  historical-qualification:
+    needs: feature-push-routing
+    name: historical-qualification / Historical evidence decision
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Classify changes and run required historical qualification
+        run: node scripts/fixture-history.mjs "$GITHUB_SHA" "$RUNNER_TEMP/history.json"
+      - name: Preserve machine-readable qualification result
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixture-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/history.json
+          if-no-files-found: error
+          retention-days: 30
+
+  ci:
+    needs: [historical-qualification, feature-push-validation-gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require successful fixture history and routing
+        env:
+          HISTORY: ${{ needs.historical-qualification.result }}
+          ROUTING: ${{ needs.feature-push-validation-gate.result }}
+        run: test "$HISTORY" = success && test "$ROUTING" = success && test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium
+        run: npx --no-install playwright install chromium
+      - name: Lint
+        run: npm run lint
+      - name: Type-check
+        run: npm run typecheck
+      - name: Unit and integration tests
+        run: npm test
+      - name: Build and identify candidate
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && node scripts/pages-artifact.mjs prepare-after-typecheck "$RUNNER_TEMP/pages-artifact"
+      - name: Pin original identity outside the candidate
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        run: node scripts/pages-artifact.mjs pin "$RUNNER_TEMP/pages-artifact" "$RUNNER_TEMP/pages-identity.json" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})"
+      - name: Test prebuilt candidate
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        run: node scripts/fixture-browser.mjs "$RUNNER_TEMP/pages-artifact/payload" "$GITHUB_SHA" "$RUNNER_TEMP/fixture-browser.json"
+      - name: Verify unchanged payload
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        run: |
+          node scripts/pages-artifact.mjs verify-pinned "$RUNNER_TEMP/pages-artifact" "$RUNNER_TEMP/pages-identity.json" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" > "$RUNNER_TEMP/verified.json"
+          node -e 'const fs = require("node:fs"); const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/verified.json")); fs.writeFileSync(process.env.RUNNER_TEMP + "/pages-artifact/validation.json", JSON.stringify({ status: "ARTIFACT_VALIDATED", qualification: "RELEASE_QUALIFICATION_PENDING", deployment: "NOT_DEPLOYED", ...result }, null, 2) + "\n");'
+      - name: Retain candidate and identity
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pages-artifact
+          retention-days: 30
+          if-no-files-found: error
+          include-hidden-files: true
+      - name: Retrieve retained candidate into a fresh directory
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          ARTIFACT_DESTINATION: ${{ runner.temp }}/pages-retained
+        run: node scripts/retrieve-ci-artifact.mjs
+      - name: Verify retained candidate
+        if: github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.deleted == false && github.event.after == github.sha
+        run: |
+          node scripts/pages-artifact.mjs verify-pinned "$RUNNER_TEMP/pages-retained" "$RUNNER_TEMP/pages-identity.json" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" --retained
