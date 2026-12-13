@@ -1,0 +1,337 @@
+{
+  "total_count": 6,
+  "jobs": [
+    {
+      "id": 151049246430,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "admit",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T11:32:16Z",
+      "completed_at": "2026-12-13T11:32:31Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:17Z",
+          "completed_at": "2026-12-13T11:32:18Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:18Z",
+          "completed_at": "2026-12-13T11:32:19Z"
+        },
+        {
+          "name": "Validate and normalize origin",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:19Z",
+          "completed_at": "2026-12-13T11:32:19Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:19Z",
+          "completed_at": "2026-12-13T11:32:19Z"
+        },
+        {
+          "name": "Run node scripts/release-single.mjs admit",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:19Z",
+          "completed_at": "2026-12-13T11:32:29Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:29Z",
+          "completed_at": "2026-12-13T11:32:29Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 10,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:29Z",
+          "completed_at": "2026-12-13T11:32:30Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 11,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:30Z",
+          "completed_at": "2026-12-13T11:32:30Z"
+        }
+      ]
+    },
+    {
+      "id": 151049330512,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "prepare",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T11:32:33Z",
+      "completed_at": "2026-12-13T11:32:46Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:34Z",
+          "completed_at": "2026-12-13T11:32:35Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:35Z",
+          "completed_at": "2026-12-13T11:32:36Z"
+        },
+        {
+          "name": "Validate and normalize origin",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:36Z",
+          "completed_at": "2026-12-13T11:32:36Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:36Z",
+          "completed_at": "2026-12-13T11:32:36Z"
+        },
+        {
+          "name": "Run node scripts/release-single.mjs stage",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:36Z",
+          "completed_at": "2026-12-13T11:32:40Z"
+        },
+        {
+          "name": "Run actions/upload-pages-artifact@v3",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:40Z",
+          "completed_at": "2026-12-13T11:32:41Z"
+        },
+        {
+          "name": "Run node scripts/release-single.mjs package",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:41Z",
+          "completed_at": "2026-12-13T11:32:43Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 13,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:43Z",
+          "completed_at": "2026-12-13T11:32:43Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 14,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:43Z",
+          "completed_at": "2026-12-13T11:32:44Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 15,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:32:44Z",
+          "completed_at": "2026-12-13T11:32:44Z"
+        }
+      ]
+    },
+    {
+      "id": 151049330908,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "qualify",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-13T11:32:32Z",
+      "completed_at": "2026-12-13T11:32:31Z",
+      "steps": []
+    },
+    {
+      "id": 151049332254,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "retain",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-13T11:32:32Z",
+      "completed_at": "2026-12-13T11:32:31Z",
+      "steps": []
+    },
+    {
+      "id": 151049402020,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "Publish vcs-57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2 / 820c79c69119acd3cfaf7cc8c4720262b34fefbcfc07f8fa863db2687fa816e3",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T11:33:55Z",
+      "completed_at": "2026-12-13T11:34:30Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:33:56Z",
+          "completed_at": "2026-12-13T11:33:57Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:33:57Z",
+          "completed_at": "2026-12-13T11:33:58Z"
+        },
+        {
+          "name": "Validate and normalize origin",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:33:58Z",
+          "completed_at": "2026-12-13T11:33:58Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:33:58Z",
+          "completed_at": "2026-12-13T11:34:00Z"
+        },
+        {
+          "name": "Run node scripts/release-single.mjs deploy",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:00Z",
+          "completed_at": "2026-12-13T11:34:16Z"
+        },
+        {
+          "name": "Deploy approved Pages package",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:16Z",
+          "completed_at": "2026-12-13T11:34:22Z"
+        },
+        {
+          "name": "Verify public index bytes",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:22Z",
+          "completed_at": "2026-12-13T11:34:23Z"
+        },
+        {
+          "name": "Record verified deployment",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:23Z",
+          "completed_at": "2026-12-13T11:34:28Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 15,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:28Z",
+          "completed_at": "2026-12-13T11:34:28Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 16,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:28Z",
+          "completed_at": "2026-12-13T11:34:28Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 17,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:28Z",
+          "completed_at": "2026-12-13T11:34:28Z"
+        }
+      ]
+    },
+    {
+      "id": 151049907527,
+      "run_id": 49104296163,
+      "run_attempt": 1,
+      "head_sha": "57ec14def2e2e73bd89b7b433bf8dfd58d7cc0d2",
+      "name": "result",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-13T11:34:33Z",
+      "completed_at": "2026-12-13T11:34:36Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:34Z",
+          "completed_at": "2026-12-13T11:34:34Z"
+        },
+        {
+          "name": "Run if test \"$RESULT\" != success; then",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:34Z",
+          "completed_at": "2026-12-13T11:34:34Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-13T11:34:34Z",
+          "completed_at": "2026-12-13T11:34:34Z"
+        }
+      ]
+    }
+  ]
+}

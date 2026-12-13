@@ -284,6 +284,75 @@ function successfulAssociation(entry, statuses, job, options) {
   return checkBinding(binding, job, operation, options);
 }
 
+// Only the observed retained-archive route is accepted when a completed
+// single-workflow parent was cancelled. The historical writer is trusted under
+// the existing canonical-source contract: it verifies live Pages success and
+// public bytes before writing and reading back the protected binding. Changes
+// to that writer contract require independent review.
+const cancelledCompletedPublication = run => run.path === singleWorkflow && String(run.run_attempt) === '1' &&
+  run.status === 'completed' && run.conclusion === 'cancelled';
+
+function verifyCancelledPublication(run, publication, inventory) {
+  const invalid = () => fail('cancelled-publication-unverified');
+  if (!cancelledCompletedPublication(run) || !Array.isArray(inventory?.jobs) || inventory.total_count !== 6 ||
+      inventory.jobs.length !== 6 || new Set(inventory.jobs.map(job => String(job?.id))).size !== 6 ||
+      inventory.jobs.some(job => !id(job?.id) || String(job.run_id) !== String(run.id) ||
+        String(job.run_attempt) !== '1' || job.head_sha !== run.head_sha)) invalid();
+  const one = name => {
+    const matches = inventory.jobs.filter(job => job.name === name);
+    if (matches.length !== 1) invalid();
+    return matches[0];
+  };
+  if (!/^Publish vcs-[a-f0-9]{40} \/ [a-f0-9]{64}$/.test(publication.name ?? '')) invalid();
+  const admission = one('admit'), qualification = one('qualify'), retention = one('retain');
+  const preparation = one('prepare'), published = one(publication.name), result = one('result');
+  if ([admission, preparation, published, result].some(job => job.status !== 'completed' || job.conclusion !== 'success') ||
+      [qualification, retention].some(job => job.status !== 'completed' || job.conclusion !== 'skipped' ||
+        !Array.isArray(job.steps) || job.steps.some(step => step.status !== 'completed' || step.conclusion !== 'skipped'))) invalid();
+  const fields = ['id', 'run_id', 'run_attempt', 'head_sha', 'name', 'status', 'conclusion', 'started_at', 'completed_at'];
+  if (fields.some(field => published[field] !== publication[field])) invalid();
+  const time = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) invalid();
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) invalid();
+    const canonical = value.replace(/(?:\.(\d{1,3}))?Z$/, (_, ms = '') => `.${ms.padEnd(3, '0')}Z`);
+    if (new Date(parsed).toISOString() !== canonical) invalid();
+    return parsed;
+  };
+  const interval = object => {
+    const start = time(object?.started_at), end = time(object?.completed_at);
+    if (start > end) invalid();
+    return { start, end };
+  };
+  const steps = (job, names) => {
+    if (!Array.isArray(job.steps) || new Set(job.steps.map(step => step.number)).size !== job.steps.length ||
+        job.steps.some(step => !id(step.number))) invalid();
+    const jobTime = interval(job);
+    let previous = jobTime.start, number = 0;
+    return names.map(name => {
+      const matches = job.steps.filter(step => step.name === name);
+      if (matches.length !== 1 || matches[0].status !== 'completed' || matches[0].conclusion !== 'success' || matches[0].number <= number) invalid();
+      const step = matches[0], stepTime = interval(step);
+      if (stepTime.start < previous || stepTime.end > jobTime.end) invalid();
+      previous = stepTime.end; number = step.number;
+      return ['number', 'status', 'conclusion', 'started_at', 'completed_at'].map(field => step[field]);
+    });
+  };
+  steps(admission, ['Run node scripts/release-single.mjs admit']);
+  steps(preparation, ['Run node scripts/release-single.mjs stage', 'Run actions/upload-pages-artifact@v3', 'Run node scripts/release-single.mjs package']);
+  const publishSteps = ['Run node scripts/release-single.mjs deploy', 'Deploy approved Pages package', 'Verify public index bytes', 'Record verified deployment'];
+  if (JSON.stringify(steps(published, publishSteps)) !== JSON.stringify(steps(publication, publishSteps))) invalid();
+  if (!Array.isArray(result.steps) || !result.steps.length || new Set(result.steps.map(step => step.number)).size !== result.steps.length ||
+      result.steps.some(step => !id(step.number) || step.status !== 'completed' || !['success', 'skipped'].includes(step.conclusion))) invalid();
+  steps(result, ['Run if test "$RESULT" != success; then']);
+  const [a, p, d, r] = [admission, preparation, published, result].map(interval);
+  if (a.end > p.start || p.end > d.start || d.end > r.start) invalid();
+  for (const step of result.steps.filter(step => step.conclusion === 'success')) {
+    const execution = interval(step);
+    if (execution.start < r.start || execution.end > r.end) invalid();
+  }
+}
+
 // The latest deployment list is needed only for the intervening-writer check.
 // A direct audit starts from a known environment deployment, never a Release list.
 export function verifyDeploymentAssociation(deploymentId, options = {}) {
@@ -307,7 +376,7 @@ function confirmDeployment(entry, statuses, options) {
       job.conclusion !== 'success' || job.head_sha !== entry.sha) fail('deployment-job-unverified');
   const run = readApi(`actions/runs/${runId}/attempts/${job.run_attempt}`);
   if (String(run.id) !== runId || String(run.run_attempt) !== String(job.run_attempt) || !publicationRun(run, singleRun) ||
-      run.status !== 'completed' || run.conclusion !== 'success' || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' ||
+      run.status !== 'completed' || (run.conclusion !== 'success' && !cancelledCompletedPublication(run)) || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' ||
       !trustedWriterRun(run) || !sha(entry.sha) || run.head_sha !== entry.sha ||
       !canonical(entry.sha)) fail('deployment-run-unverified');
   const result = { deploymentId: String(entry.id), runId, attempt: String(job.run_attempt), jobId, workflow: run.path };
@@ -315,6 +384,7 @@ function confirmDeployment(entry, statuses, options) {
   if (!id(run.workflow_id)) fail('deployment-workflow-unverified');
   const workflow = readApi(`actions/workflows/${run.workflow_id}`);
   if (String(workflow.id) !== String(run.workflow_id) || workflow.path !== run.path) fail('deployment-workflow-unverified');
+  if (cancelledCompletedPublication(run)) verifyCancelledPublication(run, job, readApi(`actions/runs/${runId}/attempts/${job.run_attempt}/jobs?per_page=100`));
   return { ...result, ...successfulAssociation(entry, statuses, job, options) };
 }
 const jobLink = /^https:\/\/github\.com\/chau-hm\/vcs-release-rehearsal-c\/actions\/runs\/([1-9]\d*)\/job\/([1-9]\d*)$/;
@@ -327,13 +397,14 @@ export function verifyPriorDeployment(runId, tag, contentDigest, { attempt, sing
   if (!id(runId) || !/^vcs-[a-f0-9]{40}$/.test(tag ?? '') || !/^[a-f0-9]{64}$/.test(contentDigest ?? '')) fail('prior-deployment-identity-invalid');
   if (!id(attempt)) fail('prior-deployment-attempt-required');
   const run = readApi(`actions/runs/${runId}/attempts/${attempt}`);
-  if (String(run.id) !== String(runId) || String(run.run_attempt) !== String(attempt) || !publicationRun(run, singleRun) || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' || !sha(run.head_sha) || run.status !== 'completed' || run.conclusion !== 'success' || !trustedWriterRun(run) || !id(run.workflow_id) || !canonical(run.head_sha)) fail('prior-deployment-run-untrusted');
+  if (String(run.id) !== String(runId) || String(run.run_attempt) !== String(attempt) || !publicationRun(run, singleRun) || run.event !== 'workflow_dispatch' || run.head_branch !== 'main' || !sha(run.head_sha) || run.status !== 'completed' || (run.conclusion !== 'success' && !cancelledCompletedPublication(run)) || !trustedWriterRun(run) || !id(run.workflow_id) || !canonical(run.head_sha)) fail('prior-deployment-run-untrusted');
   const workflow = readApi(`actions/workflows/${run.workflow_id}`);
   if (String(workflow.id) !== String(run.workflow_id) || workflow.path !== run.path) fail('prior-deployment-workflow-untrusted');
   const inventory = readApi(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`);
   if (!Array.isArray(inventory.jobs) || inventory.total_count !== inventory.jobs.length || inventory.jobs.some((job) => !id(job.id) || String(job.run_id) !== String(runId) || String(job.run_attempt) !== String(run.run_attempt) || job.head_sha !== run.head_sha) || new Set(inventory.jobs.map((job) => String(job.id))).size !== inventory.jobs.length) fail('prior-deployment-inventory-invalid');
   const jobs = inventory.jobs.filter((job) => job.name === `Publish ${tag} / ${contentDigest}`);
   if (jobs.length !== 1 || jobs[0].status !== 'completed' || jobs[0].conclusion !== 'success' || !Array.isArray(jobs[0].steps)) fail('prior-deployment-not-successful');
+  if (cancelledCompletedPublication(run)) verifyCancelledPublication(run, jobs[0], inventory);
   if (run.path === singleWorkflow) {
     if (!id(deploymentId)) {
       publicationSteps(jobs[0], true);
