@@ -1,9 +1,241 @@
-name: R1 inert release-single
-on: workflow_dispatch
+# Inert review source. Activation requires a separate, authorized writer cutover.
+name: Exact Pages release
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: Release intent, required: true, type: choice, options: [new, qualified, retained, rollback] }
+      source: { description: Full application commit, required: true, type: string }
+      previous: { description: Expected previous deployment or exact incident ID, required: true, type: string }
+      run: { description: Main CI / qualification / prior deployment run ID, type: string }
+      attempt: { description: Exact attempt of that run, type: string }
+      artifact: { description: Main CI or qualified artifact ID, type: string }
+      proof: { description: SHA-256 of qualified.json or retained release.json, type: string }
+      recovery: { description: Optional exact incident reconciliation JSON for retained publication or rollback, type: string }
+      prior_deployment: { description: Environment deployment ID for prior single-workflow rollback, type: string }
+      release: { description: Retained Release ID, type: string }
 permissions: {}
+concurrency: { group: single-release, cancel-in-progress: false }
+env:
+  REQUEST: ${{ toJSON(inputs) }}
 jobs:
-  registered:
-    if: ${{ false }}
+  admit:
+    if: vars.ARTIFACT_DEPLOYMENT_ENABLED == 'true' && vars.R2_SEED_BOOTSTRAP_ENABLED != 'true' && github.repository == 'chau-hm/vcs-release-rehearsal-c' && github.repository_id == '1493477695' && github.repository_owner_id == '26915666' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    permissions: { actions: read, contents: read, deployments: read, pages: read }
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.check.outputs.mode }}
+      incident: ${{ steps.check.outputs.incident }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Validate and normalize origin
+        run: |
+          origin="$(git remote get-url origin)"
+          [[ "$origin" =~ ^https://github\.com/chau-hm/vcs-release-rehearsal-c(\.git)?$ ]]
+          git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-single.mjs admit
+
+  qualify:
+    needs: admit
+    if: needs.admit.outputs.mode == 'new'
+    permissions: { actions: read, contents: read }
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      record: ${{ steps.issue.outputs.record }}
+    steps:
+      - name: Require canonical manual invocation
+        run: test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$GITHUB_REF" = refs/heads/main
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Validate and normalize origin
+        run: |
+          origin="$(git remote get-url origin)"
+          [[ "$origin" =~ ^https://github\.com/chau-hm/vcs-release-rehearsal-c(\.git)?$ ]]
+          git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Qualify exact candidate
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+        run: node scripts/release-single.mjs qualify
+      - name: Retain qualified candidate and evidence
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: single-qualified-pages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.issue.outputs.stage }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean qualification staging
+        if: always() && steps.issue.outputs.stage != ''
+        env:
+          STAGE: ${{ steps.issue.outputs.stage }}
+        run: |
+          [[ "$(dirname "$(realpath "$STAGE")")" == "$(realpath "$RUNNER_TEMP")" && "$(basename "$STAGE")" == vcs-qualified-* ]]
+          rm -rf -- "$STAGE"
+
+  retain:
+    needs: [admit, qualify]
+    if: >-
+      !cancelled() && needs.admit.result == 'success' &&
+      ((needs.admit.outputs.mode == 'new' && needs.qualify.result == 'success') ||
+       (needs.admit.outputs.mode == 'qualified' && needs.qualify.result == 'skipped'))
+    permissions: { actions: read, contents: write }
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.publish.outputs.release }}
+      archive: ${{ steps.check.outputs.archive }}
+      record: ${{ steps.check.outputs.record }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Validate and normalize origin
+        run: |
+          origin="$(git remote get-url origin)"
+          [[ "$origin" =~ ^https://github\.com/chau-hm/vcs-release-rehearsal-c(\.git)?$ ]]
+          git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Recheck verified archive
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUED_ID: ${{ needs.qualify.outputs.id }}
+          ISSUED_RECORD: ${{ needs.qualify.outputs.record }}
+        run: node scripts/release-single.mjs check
+      - name: Publish verified release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.check.outputs.stage }}
+          DESCRIPTOR: ${{ steps.check.outputs.descriptor }}
+          ARCHIVE: ${{ steps.check.outputs.archive }}
+        run: node scripts/release-single.mjs retain
+
+  prepare:
+    needs: [admit, qualify, retain]
+    if: >-
+      !cancelled() && needs.admit.result == 'success' &&
+      ((needs.admit.outputs.mode == 'new' && needs.qualify.result == 'success' && needs.retain.result == 'success') ||
+       (needs.admit.outputs.mode == 'qualified' && needs.qualify.result == 'skipped' && needs.retain.result == 'success') ||
+       ((needs.admit.outputs.mode == 'retained' || needs.admit.outputs.mode == 'rollback') &&
+        needs.qualify.result == 'skipped' && needs.retain.result == 'skipped'))
+    permissions: { actions: read, contents: read, deployments: read, pages: read }
+    runs-on: ubuntu-latest
+    env:
+      ADMITTED_INCIDENT: ${{ needs.admit.outputs.incident }}
+      CREATED_ID: ${{ needs.retain.outputs.release }}
+      CREATED_ARCHIVE: ${{ needs.retain.outputs.archive }}
+      CREATED_RECORD: ${{ needs.retain.outputs.record }}
+      ISSUED_ID: ${{ needs.qualify.outputs.id }}
+    outputs:
+      incident: ${{ steps.stage.outputs.incident }}
+      tag: ${{ steps.stage.outputs.tag }}
+      digest: ${{ steps.stage.outputs.digest }}
+      pin: ${{ steps.stage.outputs.pin }}
+      pages: ${{ steps.upload.outputs.artifact_id }}
+      transport: ${{ steps.verify.outputs.transport }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Validate and normalize origin
+        run: |
+          origin="$(git remote get-url origin)"
+          [[ "$origin" =~ ^https://github\.com/chau-hm/vcs-release-rehearsal-c(\.git)?$ ]]
+          git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-single.mjs stage
+      - id: upload
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-retained-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.stage.outputs.stage }}/contents/candidate/payload
+          # v3 archives dotfiles except .git and .github. Verify the extracted inventory.
+          retention-days: 1
+      - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.stage.outputs.stage }}
+          PIN: ${{ steps.stage.outputs.pin }}
+          PAGES_ID: ${{ steps.upload.outputs.artifact_id }}
+        run: node scripts/release-single.mjs package
+
+  deploy:
+    name: Publish ${{ needs.prepare.outputs.tag }} / ${{ needs.prepare.outputs.digest }}
+    needs: [prepare, qualify, retain]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && vars.ARTIFACT_DEPLOYMENT_ENABLED == 'true' && vars.R2_SEED_BOOTSTRAP_ENABLED != 'true' &&
+      needs.prepare.outputs.pages != '' && needs.prepare.outputs.transport != '' && needs.prepare.outputs.pin != ''
+    concurrency: { group: production-pages-artifact, cancel-in-progress: false }
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions: { actions: read, contents: read, pages: write, id-token: write, deployments: write }
+    runs-on: ubuntu-latest
+    env:
+      CREATED_ID: ${{ needs.retain.outputs.release }}
+      CREATED_ARCHIVE: ${{ needs.retain.outputs.archive }}
+      CREATED_RECORD: ${{ needs.retain.outputs.record }}
+      ISSUED_ID: ${{ needs.qualify.outputs.id }}
+      REVIEWED_INCIDENT: ${{ needs.prepare.outputs.incident }}
+      PIN: ${{ needs.prepare.outputs.pin }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Validate and normalize origin
+        run: |
+          origin="$(git remote get-url origin)"
+          [[ "$origin" =~ ^https://github\.com/chau-hm/vcs-release-rehearsal-c(\.git)?$ ]]
+          git remote set-url origin https://github.com/chau-hm/vcs-release-rehearsal-c.git
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: recheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ID: ${{ needs.prepare.outputs.pages }}
+          EXPECTED_PACKAGE_DIGEST: ${{ needs.prepare.outputs.transport }}
+        run: node scripts/release-single.mjs deploy
+      - name: Deploy approved Pages package
+        id: pages
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-retained-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify public index bytes
+        env:
+          STAGE: ${{ steps.recheck.outputs.stage }}
+        run: node scripts/verify-published-pages.mjs "$STAGE/contents/candidate/manifest.json"
+      - name: Record verified deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL: ${{ steps.recheck.outputs.approval }}
+        run: node scripts/release-single.mjs record
+
+  result:
+    needs: [deploy]
+    if: always()
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
-      - run: echo 'Inert workflow identity'
+      - env:
+          RESULT: ${{ needs.deploy.result }}
+        run: |
+          if test "$RESULT" != success; then
+            echo 'Publication unverified. Inspect the deployment and Pages operation before any new request.' >&2
+            exit 1
+          fi
