@@ -1,0 +1,437 @@
+{
+  "run": {
+    "id": 49124964168,
+    "run_attempt": 1,
+    "workflow_id": 450692227,
+    "path": ".github/workflows/release-single.yml",
+    "event": "workflow_dispatch",
+    "head_branch": "main",
+    "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-12-13T15:00:49Z",
+    "updated_at": "2026-12-13T15:10:59Z",
+    "repository": {
+      "id": 1493477695,
+      "full_name": "chau-hm/vcs-release-rehearsal-c",
+      "owner": {
+        "id": 26915666,
+        "login": "chau-hm",
+        "type": "User"
+      }
+    },
+    "head_repository": {
+      "id": 1493477695,
+      "full_name": "chau-hm/vcs-release-rehearsal-c",
+      "owner": {
+        "id": 26915666,
+        "login": "chau-hm",
+        "type": "User"
+      }
+    }
+  },
+  "latestRun": {
+    "id": 49124964168,
+    "run_attempt": 1,
+    "workflow_id": 450692227,
+    "path": ".github/workflows/release-single.yml",
+    "event": "workflow_dispatch",
+    "head_branch": "main",
+    "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+    "status": "completed",
+    "conclusion": "failure",
+    "repository": {
+      "id": 1493477695,
+      "full_name": "chau-hm/vcs-release-rehearsal-c",
+      "owner": {
+        "id": 26915666,
+        "login": "chau-hm",
+        "type": "User"
+      }
+    },
+    "head_repository": {
+      "id": 1493477695,
+      "full_name": "chau-hm/vcs-release-rehearsal-c",
+      "owner": {
+        "id": 26915666,
+        "login": "chau-hm",
+        "type": "User"
+      }
+    }
+  },
+  "repository": {
+    "id": 1493477695,
+    "full_name": "chau-hm/vcs-release-rehearsal-c",
+    "owner": {
+      "id": 26915666,
+      "login": "chau-hm",
+      "type": "User"
+    }
+  },
+  "environment": {
+    "id": 30493041118,
+    "name": "github-pages"
+  },
+  "jobInventory": {
+    "total_count": 6,
+    "jobs": [
+      {
+        "id": 151114539811,
+        "name": "admit",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-13T15:00:53Z",
+        "completed_at": "2026-12-13T15:01:08Z",
+        "runner_id": 1000005267,
+        "runner_name": "GitHub Actions 1000005267",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-13T15:00:53Z",
+            "completed_at": "2026-12-13T15:00:54Z"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-13T15:00:54Z",
+            "completed_at": "2026-12-13T15:00:55Z"
+          },
+          {
+            "name": "Validate and normalize origin",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-13T15:00:55Z",
+            "completed_at": "2026-12-13T15:00:55Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-13T15:00:55Z",
+            "completed_at": "2026-12-13T15:00:55Z"
+          },
+          {
+            "name": "Run node scripts/release-single.mjs admit",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-13T15:00:55Z",
+            "completed_at": "2026-12-13T15:01:06Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-12-13T15:01:06Z",
+            "completed_at": "2026-12-13T15:01:06Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-12-13T15:01:06Z",
+            "completed_at": "2026-12-13T15:01:06Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-12-13T15:01:06Z",
+            "completed_at": "2026-12-13T15:01:06Z"
+          }
+        ]
+      },
+      {
+        "id": 151114637440,
+        "name": "prepare",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-13T15:01:09Z",
+        "completed_at": "2026-12-13T15:01:23Z",
+        "runner_id": 1000005268,
+        "runner_name": "GitHub Actions 1000005268",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-13T15:01:10Z",
+            "completed_at": "2026-12-13T15:01:11Z"
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-13T15:01:11Z",
+            "completed_at": "2026-12-13T15:01:12Z"
+          },
+          {
+            "name": "Validate and normalize origin",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-13T15:01:12Z",
+            "completed_at": "2026-12-13T15:01:12Z"
+          },
+          {
+            "name": "Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-13T15:01:12Z",
+            "completed_at": "2026-12-13T15:01:16Z"
+          },
+          {
+            "name": "Run node scripts/release-single.mjs stage",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-12-13T15:01:16Z",
+            "completed_at": "2026-12-13T15:01:19Z"
+          },
+          {
+            "name": "Run actions/upload-pages-artifact@v3",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-12-13T15:01:19Z",
+            "completed_at": "2026-12-13T15:01:20Z"
+          },
+          {
+            "name": "Run node scripts/release-single.mjs package",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-12-13T15:01:20Z",
+            "completed_at": "2026-12-13T15:01:22Z"
+          },
+          {
+            "name": "Post Run actions/setup-node@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13,
+            "started_at": "2026-12-13T15:01:22Z",
+            "completed_at": "2026-12-13T15:01:22Z"
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14,
+            "started_at": "2026-12-13T15:01:22Z",
+            "completed_at": "2026-12-13T15:01:22Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15,
+            "started_at": "2026-12-13T15:01:22Z",
+            "completed_at": "2026-12-13T15:01:22Z"
+          }
+        ]
+      },
+      {
+        "id": 151114638058,
+        "name": "qualify",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-13T15:01:08Z",
+        "completed_at": "2026-12-13T15:01:08Z",
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null,
+        "steps": []
+      },
+      {
+        "id": 151114638587,
+        "name": "retain",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "skipped",
+        "started_at": "2026-12-13T15:01:08Z",
+        "completed_at": "2026-12-13T15:01:08Z",
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null,
+        "steps": []
+      },
+      {
+        "id": 151114725389,
+        "name": "Publish vcs-12d81d975113b1f1462e887ac971e60e1712788d / ec56dba95f72379bdb7eae6634f398f0575d1cc1833afcbf4bef71f4239c0aae",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "failure",
+        "started_at": "2026-12-13T15:01:23Z",
+        "completed_at": "2026-12-13T15:10:54Z",
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": "",
+        "steps": []
+      },
+      {
+        "id": 151117905209,
+        "name": "result",
+        "run_id": 49124964168,
+        "run_attempt": 1,
+        "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+        "workflow_name": "Exact Pages release",
+        "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+        "status": "completed",
+        "conclusion": "failure",
+        "started_at": "2026-12-13T15:10:56Z",
+        "completed_at": "2026-12-13T15:10:58Z",
+        "runner_id": 1000005272,
+        "runner_name": "GitHub Actions 1000005272",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-13T15:10:57Z",
+            "completed_at": "2026-12-13T15:10:57Z"
+          },
+          {
+            "name": "Run if test \"$RESULT\" != success; then",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 2,
+            "started_at": "2026-12-13T15:10:57Z",
+            "completed_at": "2026-12-13T15:10:57Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-13T15:10:57Z",
+            "completed_at": "2026-12-13T15:10:57Z"
+          }
+        ]
+      }
+    ]
+  },
+  "directJob": {
+    "id": 151114725389,
+    "name": "Publish vcs-12d81d975113b1f1462e887ac971e60e1712788d / ec56dba95f72379bdb7eae6634f398f0575d1cc1833afcbf4bef71f4239c0aae",
+    "run_id": 49124964168,
+    "run_attempt": 1,
+    "run_url": "https://api.github.com/repos/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168",
+    "workflow_name": "Exact Pages release",
+    "head_sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+    "status": "completed",
+    "conclusion": "failure",
+    "started_at": "2026-12-13T15:01:23Z",
+    "completed_at": "2026-12-13T15:10:54Z",
+    "runner_id": 0,
+    "runner_name": "",
+    "runner_group_id": 0,
+    "runner_group_name": "",
+    "steps": []
+  },
+  "reviews": [
+    {
+      "state": "rejected",
+      "user": {
+        "id": 26915666,
+        "login": "chau-hm",
+        "type": "User"
+      },
+      "environments": [
+        {
+          "id": 30493041118,
+          "name": "github-pages"
+        }
+      ]
+    }
+  ],
+  "deployment": {
+    "id": 8514406578,
+    "sha": "b7d72f635f7c6916ede4b4b87d730ae4a089ab1d",
+    "ref": "main",
+    "environment": "github-pages",
+    "task": "deploy",
+    "created_at": "2026-12-13T15:01:23Z",
+    "updated_at": "2026-12-13T15:10:54Z",
+    "transient_environment": false,
+    "production_environment": false,
+    "description": null
+  },
+  "statuses": [
+    {
+      "id": 24702150324,
+      "state": "failure",
+      "created_at": "2026-12-13T15:10:54Z",
+      "updated_at": "2026-12-13T15:10:54Z",
+      "environment": "github-pages",
+      "description": "",
+      "log_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389",
+      "target_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389"
+    },
+    {
+      "id": 24701721712,
+      "state": "waiting",
+      "created_at": "2026-12-13T15:01:24Z",
+      "updated_at": "2026-12-13T15:01:24Z",
+      "environment": "github-pages",
+      "description": "",
+      "log_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389",
+      "target_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389"
+    },
+    {
+      "id": 24701721687,
+      "state": "waiting",
+      "created_at": "2026-12-13T15:01:24Z",
+      "updated_at": "2026-12-13T15:01:24Z",
+      "environment": "github-pages",
+      "description": "",
+      "log_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389",
+      "target_url": "https://github.com/chau-hm/vcs-release-rehearsal-c/actions/runs/49124964168/job/151114725389"
+    }
+  ]
+}

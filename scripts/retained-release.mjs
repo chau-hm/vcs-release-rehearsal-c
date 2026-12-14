@@ -14,7 +14,7 @@ const singleWorkflow = '.github/workflows/release-single.yml';
 const publicationWorkflows = new Set([retentionWorkflow, '.github/workflows/deploy-production.yml']);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const gh = (...args) => execFileSync('gh', args, { maxBuffer: 128 * 1024 * 1024 });
-const api = (path) => JSON.parse(gh('api', `repos/${repo}/${path}`).toString('utf8'));
+const api = (path) => JSON.parse(gh('api', `repos/${repo}${path ? `/${path}` : ''}`).toString('utf8'));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const id = (v) => typeof v === 'number' ? Number.isSafeInteger(v) && v > 0 : typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v);
 const sha = (v) => /^[a-f0-9]{40}$/.test(v ?? '');
@@ -432,14 +432,145 @@ export function validateRecoveryRequest(recovery, selectedTag, selectedDigest) {
   return recovery;
 }
 
+// This pinned writer graph makes the protected publication job the only Pages
+// submitter. A changed historical writer needs its own independent review.
+const rejectedWriterBlob = 'a527519a3fd506ef19d580aa8935144dae3b3c71';
+
+function verifyPreExecutionRejection(entry, statuses, publication, run, { readApi, sourceWorkflowBlob }) {
+  const invalid = () => fail('previous-pages-deployment-unresolved');
+  if (run.path !== singleWorkflow || run.status !== 'completed' || run.conclusion !== 'failure' ||
+      String(run.run_attempt) !== '1' || publication.status !== 'completed' || publication.conclusion !== 'failure' ||
+      !Array.isArray(publication.steps) || publication.steps.length !== 0 ||
+      publication.runner_id !== 0 || publication.runner_name !== '' ||
+      publication.runner_group_id !== 0 || publication.runner_group_name !== '' ||
+      entry.ref !== 'main' || entry.sha !== run.head_sha || sourceWorkflowBlob(run.head_sha) !== rejectedWriterBlob) invalid();
+
+  // The reviews endpoint is run-scoped, so a later attempt would make its
+  // relationship to this historical attempt ambiguous.
+  const latest = readApi(`actions/runs/${run.id}`);
+  const repository = readApi('');
+  const owner = repository?.owner;
+  const sameRepository = candidate => candidate?.full_name === repo &&
+    String(candidate.id) === String(repository.id) && candidate.owner?.login === owner.login &&
+    String(candidate.owner?.id) === String(owner.id);
+  if (repository?.full_name !== repo || !id(repository?.id) || owner?.login !== repo.split('/')[0] ||
+      !id(owner?.id) || owner.type !== 'User' ||
+      !sameRepository(run.repository) || !sameRepository(run.head_repository) ||
+      String(latest?.id) !== String(run.id) || String(latest.run_attempt) !== '1' ||
+      String(latest.workflow_id) !== String(run.workflow_id) || latest.path !== run.path ||
+      latest.event !== 'workflow_dispatch' || latest.head_branch !== 'main' || latest.head_sha !== run.head_sha ||
+      latest.status !== 'completed' || latest.conclusion !== 'failure' ||
+      !sameRepository(latest.repository) || !sameRepository(latest.head_repository)) invalid();
+
+  const environment = readApi('environments/github-pages');
+  const reviews = readApi(`actions/runs/${run.id}/approvals`);
+  if (environment?.name !== 'github-pages' || environment.id !== environmentId || !id(environment.id) ||
+      !Array.isArray(reviews) || reviews.length !== 1 || reviews[0]?.state !== 'rejected' ||
+      String(reviews[0]?.user?.id) !== String(owner.id) || reviews[0].user?.login !== owner.login ||
+      reviews[0].user?.type !== 'User' || !Array.isArray(reviews[0].environments) ||
+      reviews[0].environments.length !== 1 || reviews[0].environments[0]?.name !== environment.name ||
+      String(reviews[0].environments[0]?.id) !== String(environment.id)) invalid();
+
+  const inventory = readApi(`actions/runs/${run.id}/attempts/1/jobs?per_page=100`);
+  if (!Array.isArray(inventory?.jobs) || inventory.total_count !== 6 || inventory.jobs.length !== 6 ||
+      new Set(inventory.jobs.map(job => String(job?.id))).size !== 6 ||
+      inventory.jobs.some(job => !id(job?.id) || String(job.run_id) !== String(run.id) ||
+        String(job.run_attempt) !== '1' || job.head_sha !== run.head_sha || job.status !== 'completed')) invalid();
+  const one = name => {
+    const matches = inventory.jobs.filter(job => job.name === name);
+    if (matches.length !== 1) invalid();
+    return matches[0];
+  };
+  const admission = one('admit'), preparation = one('prepare'), qualification = one('qualify');
+  const retention = one('retain'), published = one(publication.name), result = one('result');
+  if (!/^Publish vcs-[a-f0-9]{40} \/ [a-f0-9]{64}$/.test(publication.name ?? '') ||
+      admission.conclusion !== 'success' || preparation.conclusion !== 'success' ||
+      qualification.conclusion !== 'skipped' || retention.conclusion !== 'skipped' ||
+      !Array.isArray(qualification.steps) || qualification.steps.length !== 0 ||
+      !Array.isArray(retention.steps) || retention.steps.length !== 0 ||
+      published.conclusion !== 'failure' || result.conclusion !== 'failure') invalid();
+  const fields = ['id', 'run_id', 'run_attempt', 'head_sha', 'name', 'status', 'conclusion',
+    'started_at', 'completed_at', 'runner_id', 'runner_name', 'runner_group_id', 'runner_group_name'];
+  if (fields.some(field => !Object.hasOwn(published, field) || !Object.hasOwn(publication, field) ||
+      published[field] !== publication[field]) || !Array.isArray(published.steps) || published.steps.length !== 0) invalid();
+  const time = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) invalid();
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) invalid();
+    const normalized = value.replace(/(?:\.(\d{1,3}))?Z$/, (_, ms = '') => `.${ms.padEnd(3, '0')}Z`);
+    if (new Date(parsed).toISOString() !== normalized) invalid();
+    return parsed;
+  };
+  const interval = object => {
+    const start = time(object?.started_at), end = time(object?.completed_at);
+    if (start > end) invalid();
+    return { start, end };
+  };
+  const requireSteps = (job, expected) => {
+    if (!Array.isArray(job.steps) || !job.steps.length ||
+        new Set(job.steps.map(step => step?.number)).size !== job.steps.length ||
+        job.steps.some(step => !id(step?.number) || step.status !== 'completed')) invalid();
+    const bounds = interval(job);
+    let lastNumber = 0, lastTime = bounds.start;
+    for (const [name, conclusion] of expected) {
+      const matches = job.steps.filter(step => step.name === name);
+      if (matches.length !== 1 || matches[0].conclusion !== conclusion || matches[0].number <= lastNumber) invalid();
+      const current = interval(matches[0]);
+      if (current.start < lastTime || current.end > bounds.end) invalid();
+      lastNumber = matches[0].number; lastTime = current.end;
+    }
+  };
+  requireSteps(admission, [['Run node scripts/release-single.mjs admit', 'success']]);
+  requireSteps(preparation, [['Run node scripts/release-single.mjs stage', 'success'],
+    ['Run actions/upload-pages-artifact@v3', 'success'], ['Run node scripts/release-single.mjs package', 'success']]);
+  requireSteps(result, [['Run if test "$RESULT" != success; then', 'failure']]);
+  if ([admission, preparation].some(job => job.steps.some(step => !['success', 'skipped'].includes(step.conclusion))) ||
+      result.steps.some(step => !['success', 'skipped', 'failure'].includes(step.conclusion)) ||
+      result.steps.filter(step => step.conclusion === 'failure').length !== 1) invalid();
+  const [a, p, d, r] = [admission, preparation, published, result].map(interval);
+  const runCreated = time(run.created_at), runUpdated = time(run.updated_at), deploymentCreated = time(entry.created_at);
+  if (runCreated > a.start || r.end > runUpdated || a.end > p.start || p.end > d.start ||
+      deploymentCreated < p.end || deploymentCreated < d.start || d.end > r.start ||
+      inventory.jobs.some(job => job !== published && job.steps?.some(step => step.name === 'Deploy approved Pages package'))) invalid();
+
+  const url = `https://github.com/${repo}/actions/runs/${run.id}/job/${publication.id}`;
+  if (!id(entry.id) || entry.environment !== 'github-pages' || !Array.isArray(statuses) || statuses.length !== 3 ||
+      new Set(statuses.map(status => String(status?.id))).size !== 3 ||
+      statuses.some(status => !id(status?.id) || status.environment !== entry.environment ||
+        status.log_url !== url || status.target_url !== url || status.description !== '' ||
+        !['waiting', 'failure'].includes(status.state))) invalid();
+  const failed = statuses.filter(status => status.state === 'failure');
+  const waiting = statuses.filter(status => status.state === 'waiting');
+  if (failed.length !== 1 || waiting.length !== 2) invalid();
+  const failureTime = time(failed[0].created_at);
+  if (waiting.some(status => {
+    const t = time(status.created_at);
+    return t < deploymentCreated || t > d.end || t >= failureTime;
+  }) || failureTime < d.end || failureTime > r.start) invalid();
+}
+
 // Fail closed if the latest earlier Pages deployment has no confirmed success.
 // The environment creates a deployment for the current job before steps run;
 // identify it by GitHub's status log URL and do not confuse it with a previous
 // unresolved publication. An operator must reconcile failures before retrying.
-export function verifyPreviousPagesOutcome(currentRun, { currentJob, singleRun, beforeApproval = false, readApi = api, invalidations, retained, verify, recovery, selectedTag, selectedDigest, publicProof, readLog, canonical = (source) => git('rev-list', '--first-parent', 'refs/remotes/origin/main').split('\n').includes(source) } = {}) {
+export function verifyPreviousPagesOutcome(currentRun, { currentJob, singleRun, beforeApproval = false, readApi = api, invalidations, retained, verify, recovery, selectedTag, selectedDigest, publicProof, readLog, sourceWorkflowBlob = (source) => git('rev-parse', `${source}:${singleWorkflow}`), canonical = (source) => git('rev-list', '--first-parent', 'refs/remotes/origin/main').split('\n').includes(source) } = {}) {
   if (!id(currentRun) || (beforeApproval ? !singleRun || currentJob !== undefined : !id(currentJob)) || (singleRun !== undefined && (!singleContext(singleRun) || String(currentRun) !== String(singleRun.runId)))) fail('deployment-reconciliation-run-invalid');
   const deployments = readApi('deployments?environment=github-pages&per_page=100');
   if (!Array.isArray(deployments) || deployments.some((entry) => !id(entry?.id) || entry.environment !== 'github-pages') || new Set(deployments.map((entry) => String(entry.id))).size !== deployments.length) fail('deployment-reconciliation-inventory-invalid');
+  // A single-writer traversal must not return an older success before seeing
+  // a newer unresolved deployment hidden by truncation or reordered records.
+  if (singleRun) {
+    if (deployments.length >= 100) fail('deployment-reconciliation-inventory-incomplete');
+    let previous = Infinity;
+    for (const candidate of deployments) {
+      const value = candidate.created_at;
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) fail('deployment-reconciliation-order-ambiguous');
+      const created = Date.parse(value);
+      const normalized = value.replace(/(?:\.(\d{1,3}))?Z$/, (_, ms = '') => `.${ms.padEnd(3, '0')}Z`);
+      if (!Number.isFinite(created) || new Date(created).toISOString() !== normalized || created >= previous) fail('deployment-reconciliation-order-ambiguous');
+      previous = created;
+    }
+  }
   if (recovery && !singleRun && deployments.length === 100) fail('recovery-deployment-inventory-incomplete');
   if (recovery && !singleRun && (deployments.some((entry) => !Number.isFinite(Date.parse(entry.created_at))) || deployments.some((entry, i) => i > 0 && Date.parse(deployments[i - 1].created_at) <= Date.parse(entry.created_at)))) fail('recovery-deployment-order-ambiguous');
   let currentDeploymentId;
@@ -476,6 +607,11 @@ export function verifyPreviousPagesOutcome(currentRun, { currentJob, singleRun, 
         if (String(workflow.id) !== String(run.workflow_id) || workflow.path !== run.path) fail('deployment-reconciliation-workflow-unverified');
       }
       if (job.status === 'completed' && ['failure', 'cancelled'].includes(job.conclusion) && steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'skipped') continue;
+      if (singleRun && run.path === singleWorkflow && run.conclusion === 'failure' && job.conclusion === 'failure' &&
+          Array.isArray(job.steps) && job.steps.length === 0) {
+        verifyPreExecutionRejection(entry, statuses, job, run, { readApi, sourceWorkflowBlob });
+        continue;
+      }
     }
     if (recovery) {
       validateRecoveryRequest(recovery, selectedTag, selectedDigest);

@@ -124,3 +124,130 @@ for (const [name, mutate] of [
 ]) test(`fails closed for ${name}`, () => {
   const f = fixture(); mutate(f); assert.throws(f.audit); assert.throws(f.previous); assert.throws(f.rollback);
 });
+
+// The following rejection data is sanitized from actual run 49124964168/1;
+// only the subsequently injected new/current run and earlier incident in these
+// controlled tests are synthetic. The real owner, environment, status, job,
+// source and repository identity relationships are preserved.
+const rejectionEvidence = JSON.parse(readFileSync(new URL('./fixtures/rejected-publication-attempt1.json', import.meta.url), 'utf8'));
+const rejectionSource = 'b7d72f635f7c6916ede4b4b87d730ae4a089ab1d';
+const rejectionId = '8514406578', rejectionRun = '49124964168', rejectionJob = '151114725389';
+function rejectedFixture() {
+  const f = fixture(), evidence = structuredClone(rejectionEvidence), originalRead = f.options.readApi;
+  const current = { id: 999991, environment: 'github-pages', sha: singleRun.source, created_at: '2026-12-13T15:11:00Z' };
+  const currentJob = '999992';
+  const currentStatus = { id: 999993, state: 'in_progress', created_at: '2026-12-13T15:11:01Z',
+    log_url: `https://github.com/${repository}/actions/runs/${singleRun.runId}/job/${currentJob}` };
+  const state = { beforeApproval: true, includeC: true, earlierIncident: false, cFirst: false, extraDeployments: [], blob: 'a527519a3fd506ef19d580aa8935144dae3b3c71' };
+  f.options.canonical = candidate => f.state.canonical && [source, rejectionSource].includes(candidate);
+  f.options.sourceWorkflowBlob = () => state.blob;
+  f.options.readApi = path => {
+    if (path === 'deployments?environment=github-pages&per_page=100') {
+      const older = state.earlierIncident ? [{ id: 999994, environment: 'github-pages', sha: source,
+        created_at: '2026-12-13T14:00:00Z' }] : state.includeC ? [f.deployment] : [];
+      return [...(state.beforeApproval ? [] : [current]), ...(state.cFirst ? [...older, evidence.deployment] : [evidence.deployment, ...older]), ...state.extraDeployments];
+    }
+    if (path === 'deployments/999991/statuses?per_page=100') return [currentStatus];
+    if (path === 'deployments/999994/statuses?per_page=100') return [{ id: 999995, state: 'failure',
+      created_at: '2026-12-13T14:00:01Z', log_url: `https://github.com/${repository}/actions/runs/999996/job/999997` }];
+    if (path === 'actions/jobs/999997') return { id: 999997, run_id: 999996, run_attempt: 1, head_sha: source,
+      name: `Publish vcs-${source} / ${digest}`, status: 'completed', conclusion: 'failure',
+      steps: [{ name: 'Deploy approved Pages package', status: 'completed', conclusion: 'success', number: 6 }] };
+    if (path === 'actions/runs/999996/attempts/1') return { ...f.run, id: 999996, conclusion: 'failure' };
+    if (path === `deployments/${rejectionId}/statuses?per_page=100`) return evidence.statuses;
+    if (path === `actions/jobs/${rejectionJob}`) return evidence.directJob;
+    if (path === `actions/runs/${rejectionRun}/attempts/1`) return evidence.run;
+    if (path === `actions/runs/${rejectionRun}`) return evidence.latestRun;
+    if (path === `actions/runs/${rejectionRun}/attempts/1/jobs?per_page=100`) return evidence.jobInventory;
+    if (path === `actions/runs/${rejectionRun}/approvals`) return evidence.reviews;
+    if (path === 'environments/github-pages') return evidence.environment;
+    if (path === '') return evidence.repository;
+    return originalRead(path);
+  };
+  const previous = () => verifyPreviousPagesOutcome(singleRun.runId, { ...f.options,
+    ...(state.beforeApproval ? { beforeApproval: true } : { currentJob }) });
+  return { ...f, historyState: f.state, evidence, current, currentStatus, state, previous,
+    rejectedInventoryJob: () => evidence.jobInventory.jobs.find(j => String(j.id) === rejectionJob),
+    bothRejectedJobs: change => { change(evidence.directJob); change(evidence.jobInventory.jobs.find(j => String(j.id) === rejectionJob)); } };
+}
+
+test('actual rejected job is non-executed and traversal authenticates original cancelled-parent C', () => {
+  const f = rejectedFixture();
+  assert.equal(f.previous().deploymentId, deploymentId);
+  assert.equal(f.audit().source, source);
+  assert.equal(f.audit().releaseId, '480341898');
+  assert.equal(f.run.conclusion, 'cancelled');
+  assert.equal(f.evidence.run.conclusion, 'failure');
+  assert.equal(f.evidence.reviews[0].state, 'rejected');
+});
+
+test('post-approval consumer revalidates the rejected record before authenticated C', () => {
+  const f = rejectedFixture(); f.state.beforeApproval = false;
+  assert.equal(f.previous().currentDeploymentId, String(f.current.id));
+  assert.equal(f.previous().deploymentId, deploymentId);
+});
+
+test('authenticated rejection cannot hide a separate earlier submitted incident', () => {
+  const f = rejectedFixture(); f.state.earlierIncident = true;
+  assert.throws(f.previous, /previous-pages-deployment-unresolved/);
+});
+
+test('C remains exact even when A has the same payload', () => {
+  const f = rejectedFixture(); f.retained.releaseId = '479668362'; f.retained.descriptor.source = sourceA;
+  assert.throws(f.previous);
+});
+
+for (const [name, mutate] of [
+  ['parent not terminal', f => { f.evidence.run.status = 'in_progress'; }],
+  ['cancelled parent', f => { f.evidence.run.conclusion = 'cancelled'; }],
+  ['latest attempt is a rerun', f => { f.evidence.latestRun.run_attempt = 2; }],
+  ['untrusted workflow blob', f => { f.state.blob = '0'.repeat(40); }],
+  ['incorrect repository ID', f => { f.evidence.run.repository.id++; }],
+  ['incorrect repository owner', f => { f.evidence.run.head_repository.owner.id++; }],
+  ['incorrect event', f => { f.evidence.run.event = 'push'; }],
+  ['incorrect branch', f => { f.evidence.run.head_branch = 'feature'; }],
+  ['incorrect attempt', f => { f.bothRejectedJobs(j => { j.run_attempt = 2; }); }],
+  ['incomplete job inventory', f => { f.evidence.jobInventory.total_count++; }],
+  ['duplicate job ID', f => { f.evidence.jobInventory.jobs[0].id = f.evidence.jobInventory.jobs[1].id; }],
+  ['incorrect upstream result', f => { f.evidence.jobInventory.jobs.find(j => j.name === 'prepare').conclusion = 'failure'; }],
+  ['incorrect result job', f => { f.evidence.jobInventory.jobs.find(j => j.name === 'result').conclusion = 'success'; }],
+  ['run created after admission starts', f => { f.evidence.run.created_at = '2026-12-13T15:00:54Z'; }],
+  ['run updated before result completed', f => { f.evidence.run.updated_at = '2026-12-13T15:10:57Z'; }],
+  ['missing run creation time', f => { f.evidence.run.created_at = ''; }],
+  ['deployment created before preparation completed', f => { f.evidence.deployment.created_at = '2026-12-13T15:01:22Z'; }],
+  ['waiting status precedes deployment creation', f => { f.evidence.deployment.created_at = '2026-12-13T15:01:25Z'; }],
+  ['waiting status after publication job completion', f => { f.evidence.statuses[0].created_at = '2026-12-13T15:10:56Z'; f.evidence.statuses[1].created_at = '2026-12-13T15:10:55Z'; }],
+  ['missing steps', f => { f.bothRejectedJobs(j => { delete j.steps; }); }],
+  ['null steps', f => { f.bothRejectedJobs(j => { j.steps = null; }); }],
+  ['non-array steps', f => { f.bothRejectedJobs(j => { j.steps = {}; }); }],
+  ['executed step', f => { f.bothRejectedJobs(j => { j.steps = [{ name: 'Set up job', status: 'completed', conclusion: 'success' }]; }); }],
+  ['missing runner ID', f => { f.bothRejectedJobs(j => { delete j.runner_id; }); }],
+  ['assigned runner ID', f => { f.bothRejectedJobs(j => { j.runner_id = 123; }); }],
+  ['assigned runner name', f => { f.bothRejectedJobs(j => { j.runner_name = 'runner'; }); }],
+  ['assigned runner group ID', f => { f.bothRejectedJobs(j => { j.runner_group_id = 123; }); }],
+  ['assigned runner group name', f => { f.bothRejectedJobs(j => { j.runner_group_name = 'group'; }); }],
+  ['missing review', f => { f.evidence.reviews.length = 0; }],
+  ['approval instead of rejection', f => { f.evidence.reviews[0].state = 'approved'; }],
+  ['conflicting rejection and approval', f => { f.evidence.reviews.push({ ...structuredClone(f.evidence.reviews[0]), state: 'approved' }); }],
+  ['different reviewer', f => { f.evidence.reviews[0].user.id++; }],
+  ['different review environment', f => { f.evidence.reviews[0].environments[0].id++; }],
+  ['recreated environment', f => { f.evidence.environment.id++; f.evidence.reviews[0].environments[0].id++; }],
+  ['missing status', f => { f.evidence.statuses.pop(); }],
+  ['truncated deployment inventory', f => { f.state.extraDeployments = Array.from({ length: 98 }, (_, i) => ({
+    id: 800000 + i, environment: 'github-pages', created_at: new Date(Date.parse('2026-12-12T00:00:00Z') - i * 1000).toISOString(),
+  })); }],
+  ['newer incident listed after older C', f => { f.state.extraDeployments = [{ id: 800001, environment: 'github-pages', created_at: '2026-12-13T14:00:00Z' }]; }],
+  ['C listed before newer rejection', f => { f.state.cFirst = true; }],
+  ['ambiguous deployment order', f => { f.deployment.created_at = f.evidence.deployment.created_at; }],
+  ['missing deployment creation time', f => { f.deployment.created_at = ''; }],
+  ['unexpected success', f => { f.evidence.statuses[1].state = 'success'; }],
+  ['persisted binding', f => { f.evidence.statuses[1].description = 'verified 1 ' + 'a'.repeat(64) + ' op 2'; }],
+  ['mismatched status job URL', f => { f.evidence.statuses[1].log_url += '1'; }],
+  ['ambiguous final status time', f => { f.evidence.statuses[1].created_at = f.evidence.statuses[0].created_at; }],
+  ['failed environment status after the result job starts', f => { f.evidence.statuses[0].created_at = '2026-12-13T15:10:57Z'; }],
+  ['missing C predecessor', f => { f.state.includeC = false; }],
+  ['missing C binding', f => { f.statuses.splice(f.statuses.indexOf(f.binding), 1); }],
+  ['missing C operation log', f => { f.historyState.log = ''; }],
+]) test(`rejected record remains unresolved for ${name}`, () => {
+  const f = rejectedFixture(); mutate(f); assert.throws(f.previous);
+});
