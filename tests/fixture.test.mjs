@@ -8,6 +8,7 @@ import { base, render, expectedInventory } from '../scripts/fixture-content.mjs'
 import { inventory, contentDigest } from '../scripts/pages-artifact.mjs';
 // Keep the hosted-derived predecessor-reader regressions in ordinary fixture CI.
 import './cancelled-publication.test.mjs';
+import './release-evidence-transport.test.mjs';
 
 test('each enrolled variant has repeatable bytes and two independently referenced stylesheets', () => {
   const digests = new Set();

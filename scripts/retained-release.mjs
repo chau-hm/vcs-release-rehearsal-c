@@ -14,7 +14,8 @@ const singleWorkflow = '.github/workflows/release-single.yml';
 const publicationWorkflows = new Set([retentionWorkflow, '.github/workflows/deploy-production.yml']);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const gh = (...args) => execFileSync('gh', args, { maxBuffer: 128 * 1024 * 1024 });
-const api = (path) => JSON.parse(gh('api', `repos/${repo}${path ? `/${path}` : ''}`).toString('utf8'));
+const repositoryEndpoint = (path) => `repos/${repo}${path ? `/${path}` : ''}`;
+const api = (path) => JSON.parse(gh('api', repositoryEndpoint(path)).toString('utf8'));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const id = (v) => typeof v === 'number' ? Number.isSafeInteger(v) && v > 0 : typeof v === 'string' && /^[1-9][0-9]{0,15}$/.test(v);
 const sha = (v) => /^[a-f0-9]{40}$/.test(v ?? '');
@@ -37,7 +38,7 @@ function retentionOutcome(run, current) {
 }
 
 export function readReleaseEvidence(path, timeout = 30000, headers = []) {
-  return execFileSync('gh', ['api', '--method', 'GET', ...headers, `repos/${repo}/${path}`], {
+  return execFileSync('gh', ['api', '--method', 'GET', ...headers, repositoryEndpoint(path)], {
     maxBuffer: 128 * 1024 * 1024, timeout, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
