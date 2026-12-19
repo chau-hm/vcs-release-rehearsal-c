@@ -224,7 +224,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APPROVAL: ${{ steps.recheck.outputs.approval }}
-        run: exit 42
+        run: node scripts/release-single.mjs record
 
   result:
     needs: [deploy]
